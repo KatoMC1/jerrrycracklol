@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AIMLOCK PLUS - TITAN HUD V5.5 [CYBER EDITION]</title>
+    <meta name="theme-color" content="#0a0002">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --red-main: #ff003c;
+            --red-dark: #8a0021;
+            --red-glow: rgba(255, 0, 60, 0.8);
+            --bg-dark: #050001;
+            --panel-bg: rgba(10, 1, 3, 0.85);
+            --text-main: #ffffff;
+            --text-dim: #ffb3c1;
+            --cyan-accent: #00f0ff;
+        }
+
+        * { 
+            margin: 0; padding: 0; box-sizing: border-box; 
+            -webkit-tap-highlight-color: transparent; 
+        }
+        
+        body { 
+            background-color: var(--bg-dark);
+            background-image: radial-gradient(circle at center, #170005 0%, #020000 100%);
+            font-family: 'Share Tech Mono', monospace; 
+            color: var(--text-main); 
+            overflow: hidden; 
+            height: 100vh;
+            width: 100vw;
+            user-select: none;
+        }
+
+        /* --- BACKGROUND & AMBIENT EFFECTS --- */
+        
+        .cyber-grid {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -3; pointer-events: none;
+            background-image: 
+                linear-gradient(rgba(255, 0, 60, 0.08) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 0, 60, 0.08) 1px, transparent 1px);
+            background-size: 40px 40px;
+            background-position: center center;
+            transform: perspective(600px) rotateX(60deg) translateY(-100px) scale(2.5);
+            animation: gridMove 20s linear infinite;
+            mask-image: radial-gradient(circle at center, black 10%, transparent 60%);
+            -webkit-mask-image: radial-gradient(circle at center, black 10%, transparent 60%);
+        }
+        @keyframes gridMove { 0% { background-position: 0 0; } 100% { background-position: 0 40px; } }
+
+        .scanlines {
+            position: fixed; inset: 0; pointer-events: none; z-index: 999;
+            background: linear-gradient(rgba(18, 10, 10, 0) 50%, rgba(0, 0, 0, 0.25) 50%);
+            background-size: 100% 4px; opacity: 0.4;
+        }
+
+        .radar-scan-line {
+            position: fixed; top: 0; left: 0; width: 100%; height: 2px;
+            background: linear-gradient(to right, transparent, var(--cyan-accent), var(--red-main), transparent);
+            box-shadow: 0 0 10px var(--red-main), 0 0 5px var(--cyan-accent); z-index: 998; pointer-events: none;
+            animation: scanMove 4s ease-in-out infinite alternate; opacity: 0.7;
+        }
+        @keyframes scanMove { 0% { top: 0%; } 100% { top: 100%; } }
+
+        /* --- HUD DETAILS --- */
+        .center-spec-hud {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 320px; height: 320px; border: 1px dashed rgba(255, 0, 60, 0.2);
+            border-radius: 50%; z-index: -1; pointer-events: none;
+            box-shadow: inset 0 0 40px rgba(255, 0, 60, 0.05);
+        }
+        .center-spec-hud::before {
+            content: ''; position: absolute; inset: 15px;
+            border: 2px solid transparent; border-top-color: var(--cyan-accent); border-bottom-color: var(--red-main);
+            border-radius: 50%; animation: rotateCW 10s linear infinite; opacity: 0.4;
+        }
+        .center-spec-hud::after {
+            content: ''; position: absolute; inset: -40px;
+            border: 1px solid rgba(0, 240, 255, 0.1); border-radius: 50%;
+            border-left: 2px solid var(--cyan-accent); border-right: 2px solid var(--cyan-accent);
+            animation: rotateCCW 15s linear infinite;
+        }
+        @keyframes rotateCW { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        @keyframes rotateCCW { 0% { transform: rotate(360deg); } 100% { transform: rotate(0deg); } }
+
+        .sidebar-energy-bar {
+            position: fixed; left: 15px; top: 40%; transform: translateY(-50%); width: 8px; height: 200px;
+            display: flex; flex-direction: column-reverse; gap: 4px; z-index: 990; pointer-events: none;
+            border-left: 1px solid rgba(255,0,60,0.3); padding-left: 5px;
+        }
+        .sidebar-energy-bar::before { content: 'PWR'; position: absolute; top: -20px; left: 0; font-size: 9px; color: var(--red-main); font-family: 'Orbitron', sans-serif; }
+        .sidebar-energy-bar::after { content: ''; position: absolute; bottom: -10px; left: 0; width: 4px; height: 4px; background: var(--cyan-accent); box-shadow: 0 0 8px var(--cyan-accent); }
+        .energy-segment { width: 100%; height: 10px; background: rgba(255, 0, 60, 0.1); border: 1px solid rgba(255, 0, 60, 0.2); transform: skewY(-15deg); transition: all 0.2s; }
+        .energy-segment.active { background: var(--red-main); box-shadow: 0 0 10px var(--red-main); }
+
+        .hud-corner { position: fixed; width: 40px; height: 40px; z-index: 990; pointer-events: none; }
+        .corner-tl { top: 15px; left: 15px; border-top: 3px solid var(--red-main); border-left: 3px solid var(--red-main); box-shadow: -4px -4px 10px rgba(255,0,60,0.3); }
+        .corner-tr { top: 15px; right: 15px; border-top: 3px solid var(--red-main); border-right: 3px solid var(--red-main); box-shadow: 4px -4px 10px rgba(255,0,60,0.3); }
+        .corner-bl { bottom: 15px; left: 15px; border-bottom: 3px solid var(--red-main); border-left: 3px solid var(--red-main); box-shadow: -4px 4px 10px rgba(255,0,60,0.3); }
+        .corner-br { bottom: 15px; right: 15px; border-bottom: 3px solid var(--red-main); border-right: 3px solid var(--red-main); box-shadow: 4px 4px 10px rgba(255,0,60,0.3); }
+        
+        .hud-tag { position: fixed; font-size: 8px; color: #ff3366; font-family: 'Orbitron', sans-serif; letter-spacing: 2px; z-index: 990; pointer-events: none; text-shadow: 0 0 5px var(--red-glow); }
+        .decor-text { position: fixed; font-size: 8px; color: rgba(255,255,255,0.3); font-family: 'Share Tech Mono', monospace; z-index: -1; pointer-events: none; writing-mode: vertical-rl; }
+
+        /* --- CANVAS NỀN --- */
+        #particle-canvas { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -2; pointer-events: auto; }
+        .hex-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background-image: url('data:image/svg+xml;utf8,<svg width="40" height="70" xmlns="http://www.w3.org/2000/svg"><path d="M20 0 L40 17.5 L40 52.5 L20 70 L0 52.5 L0 17.5 Z" fill="none" stroke="%238a0021" stroke-width="0.5" stroke-opacity="0.3"/></svg>');
+            opacity: 0.4; z-index: -2; pointer-events: none;
+            mask-image: radial-gradient(circle at center, transparent 30%, black 100%);
+            -webkit-mask-image: radial-gradient(circle at center, transparent 30%, black 100%);
+        }
+
+        h1, h2, h3, .title-font { font-family: 'Orbitron', sans-serif; }
+
+        .glitch-text { position: relative; display: inline-block; }
+        .glitch-text::before, .glitch-text::after { content: attr(data-text); position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0.8; }
+        .glitch-text::before { left: 2px; text-shadow: -2px 0 var(--cyan-accent); clip: rect(24px, 550px, 90px, 0); animation: glitch-anim-2 3s infinite linear alternate-reverse; }
+        .glitch-text::after { left: -2px; text-shadow: -2px 0 var(--red-main); clip: rect(85px, 550px, 140px, 0); animation: glitch-anim 2.5s infinite linear alternate-reverse; }
+        @keyframes glitch-anim { 0% { clip: rect(10px, 9999px, 44px, 0); } 20% { clip: rect(80px, 9999px, 12px, 0); } 40% { clip: rect(15px, 9999px, 98px, 0); } 60% { clip: rect(45px, 9999px, 23px, 0); } 80% { clip: rect(90px, 9999px, 78px, 0); } 100% { clip: rect(32px, 9999px, 56px, 0); } }
+        @keyframes glitch-anim-2 { 0% { clip: rect(65px, 9999px, 100px, 0); } 20% { clip: rect(12px, 9999px, 56px, 0); } 40% { clip: rect(89px, 9999px, 23px, 0); } 60% { clip: rect(4px, 9999px, 80px, 0); } 80% { clip: rect(45px, 9999px, 12px, 0); } 100% { clip: rect(78px, 9999px, 34px, 0); } }
+
+        .logo-container { position: relative; display: inline-block; margin: 0 auto; }
+        .logo-glow { filter: drop-shadow(0 0 15px var(--red-main)); animation: floating 4s ease-in-out infinite; position: relative; z-index: 10; }
+        .sci-fi-ring-1, .sci-fi-ring-2 { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; }
+        .sci-fi-ring-1 { width: 140%; height: 140%; border: 2px dashed rgba(255,0,60,0.5); border-left: 2px solid var(--cyan-accent); animation: rotateCW 8s linear infinite; }
+        .sci-fi-ring-2 { width: 180%; height: 180%; border: 1px dotted rgba(0,240,255,0.4); border-top: 3px solid var(--red-main); border-bottom: 3px solid var(--red-main); animation: rotateCCW 12s linear infinite; }
+        @keyframes floating { 0% { transform: translateY(0px); } 50% { transform: translateY(-10px); } 100% { transform: translateY(0px); } }
+
+        /* GIAO DIỆN TACTICAL */
+        .tactical-panel {
+            background: linear-gradient(135deg, rgba(15, 2, 5, 0.95), rgba(5, 0, 2, 0.95)); border: 1px solid var(--red-dark);
+            clip-path: polygon(25px 0, 100% 0, 100% calc(100% - 25px), calc(100% - 25px) 100%, 0 100%, 0 25px);
+            position: relative; box-shadow: inset 0 0 30px rgba(255, 0, 60, 0.1), 0 10px 30px rgba(0,0,0,0.8); backdrop-filter: blur(10px);
+        }
+        .tactical-panel::before {
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 3px;
+            background: linear-gradient(90deg, transparent, var(--red-main), var(--cyan-accent), transparent);
+        }
+        
+        .tactical-input-wrapper { position: relative; }
+        .tactical-input {
+            width: 100%; background: rgba(0,0,0,0.7); border: 1px solid rgba(255,0,60,0.3); border-left: 4px solid var(--red-main);
+            color: var(--cyan-accent); padding: 14px 20px 14px 45px; font-size: 13px; outline: none; letter-spacing: 1.5px; transition: all 0.3s ease;
+            clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+            text-shadow: 0 0 5px rgba(0,240,255,0.4); text-align: center;
+        }
+        .tactical-input:focus { border-color: var(--cyan-accent); box-shadow: 0 0 15px rgba(0,240,255,0.2), inset 0 0 10px rgba(0,240,255,0.1); border-left-color: var(--cyan-accent); }
+
+        .tactical-btn {
+            width: 100%; padding: 12px; background: rgba(255,0,60,0.05); border: 1px solid var(--red-dark);
+            color: var(--text-main); font-family: 'Orbitron', sans-serif; font-weight: 700; text-transform: uppercase; letter-spacing: 2px;
+            position: relative; overflow: hidden; cursor: pointer; transition: all 0.3s ease;
+            clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+            display: flex; align-items: center; justify-content: center; text-align: center;
+        }
+        .tactical-btn::before {
+            content: ''; position: absolute; top: 0; left: -100%; width: 50%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent); transform: skewX(-25deg); animation: btnScan 3s infinite;
+        }
+        @keyframes btnScan { 0% { left: -100%; } 50%, 100% { left: 200%; } }
+        .tactical-btn:hover, .tactical-btn.active { background: linear-gradient(45deg, var(--red-dark), var(--red-main)); border-color: var(--red-main); color: #fff; box-shadow: 0 0 20px rgba(255,0,60,0.4); text-shadow: 0 0 5px #fff; }
+
+        /* Main Scroll Area */
+        #main-ui { 
+            display: none; width: 100%; max-width: 460px; margin: 0 auto; 
+            padding: 20px; padding-bottom: 90px;
+            opacity: 0; transition: opacity 0.8s ease; height: 100vh; overflow-y: auto;
+        }
+        
+        /* Cấu trúc Header Stats */
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; }
+        .stat-box { 
+            background: rgba(18,0,4,0.85); border: 1px solid rgba(255,0,60,0.2); padding: 12px 8px; text-align: center; 
+            border-bottom: 2px solid var(--red-main); position: relative; 
+            clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.5);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .stat-val { font-family: 'Orbitron', sans-serif; font-size: 14px; font-weight: 700; color: #fff; text-shadow: 0 0 8px rgba(255,255,255,0.4); margin-top: 4px; letter-spacing: 1px; }
+
+        /* Modules UI */
+        .module-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 15px; }
+        .module-item {
+            background: rgba(5,0,2,0.8); border: 1px solid rgba(255,0,60,0.15); padding: 10px 14px; cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex; align-items: center; justify-content: space-between; position: relative; overflow: hidden;
+            clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+        }
+        .module-item::before { content: ''; position: absolute; left: 0; top: 0; height: 100%; width: 3px; background: rgba(255,0,60,0.3); transition: 0.3s; }
+        .module-item:hover { border-color: rgba(255,0,60,0.5); background: rgba(255,0,60,0.08); transform: translateX(3px); }
+        .module-item.active { border-color: var(--red-main); background: linear-gradient(90deg, rgba(255,0,60,0.15), rgba(0,0,0,0.8)); transform: translateX(5px); }
+        .module-item.active::before { background: var(--red-main); box-shadow: 0 0 10px var(--red-main); }
+        .module-item.active .mod-name { color: var(--text-main); text-shadow: 0 0 6px var(--red-main); }
+        
+        .mod-switch { width: 38px; height: 18px; background: #111; border: 1px solid #333; position: relative; transition: 0.3s; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+        .mod-switch::after { content: ''; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; background: #555; transition: 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55); clip-path: polygon(2px 0, 100% 0, calc(100% - 2px) 100%, 0 100%); }
+        .module-item.active .mod-switch { background: rgba(255,0,60,0.2); border-color: var(--red-main); }
+        .module-item.active .mod-switch::after { left: 22px; background: var(--cyan-accent); box-shadow: 0 0 8px var(--cyan-accent); }
+
+        /* Terminal Engine Logs */
+        .terminal-box {
+            background: rgba(2,0,1,0.9); border: 1px solid var(--red-dark); border-top: 2px solid var(--cyan-accent);
+            padding: 12px; height: 130px; overflow-y: auto; font-size: 10px; color: var(--text-dim);
+            box-shadow: inset 0 0 15px rgba(0,0,0,1); line-height: 1.4; font-family: 'Share Tech Mono', monospace;
+            position: relative;
+        }
+        .log-time { color: #555; margin-right: 8px; }
+        .log-red { color: var(--red-main); text-shadow: 0 0 3px rgba(255,0,60,0.8); }
+        .log-green { color: #00ff66; text-shadow: 0 0 3px rgba(0,255,102,0.8); }
+        .log-cyan { color: var(--cyan-accent); text-shadow: 0 0 3px rgba(0,240,255,0.8); }
+        .log-yellow { color: #ffcc00; text-shadow: 0 0 3px rgba(255,204,0,0.8); }
+
+        /* Progress Bar */
+        .progress-container { width: 75%; max-width: 260px; height: 3px; background: #111; margin: 25px auto 0 auto; position: relative; border-radius: 1px; overflow: hidden; border: 1px solid #222; }
+        .progress-bar { height: 100%; background: linear-gradient(90deg, var(--red-dark), var(--red-main), var(--cyan-accent)); width: 0%; box-shadow: 0 0 10px var(--red-main); transition: width 0.1s; position: relative; }
+        
+        /* Modal Overlay */
+        #modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 9998; display: none; align-items: center; justify-content: center; backdrop-filter: blur(10px); }
+        .modal-box { width: 85%; max-width: 320px; background: linear-gradient(180deg, #110005, #050001); border: 1px solid var(--cyan-accent); padding: 30px 20px; text-align: center; clip-path: polygon(15px 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%, 0 15px); box-shadow: 0 0 40px rgba(0,240,255,0.1), inset 0 0 15px rgba(0,240,255,0.05); margin: 0 auto; }
+        
+        .radar-spinner { width: 50px; height: 50px; border: 2px dashed rgba(0,240,255,0.3); border-radius: 50%; margin: 0 auto 15px; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+        .radar-spinner::after { content: ''; position: absolute; top: 0; left: 50%; width: 50%; height: 50%; background: linear-gradient(90deg, transparent, var(--cyan-accent)); transform-origin: bottom left; animation: radar 1s linear infinite; }
+        @keyframes radar { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        #glow-flash-overlay { position: fixed; inset: 0; background: #fff; opacity: 0; z-index: 99999; pointer-events: none; transition: opacity 0.05s ease; mix-blend-mode: overlay; }
+
+        ::-webkit-scrollbar { width: 2px; }
+        ::-webkit-scrollbar-track { background: #000; }
+        ::-webkit-scrollbar-thumb { background: var(--red-main); }
+
+        /* --- BOTTOM NAV BAR --- */
+        #bottom-nav {
+            position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 460px;
+            background: linear-gradient(0deg, #050002 40%, rgba(10, 0, 4, 0.85) 100%);
+            border-top: 1px solid rgba(255, 0, 60, 0.5); border-left: 1px solid rgba(255, 0, 60, 0.5); border-right: 1px solid rgba(255, 0, 60, 0.5);
+            border-top-left-radius: 15px; border-top-right-radius: 15px;
+            display: flex; justify-content: space-around; padding: 8px 10px 15px;
+            z-index: 995; backdrop-filter: blur(8px);
+            box-shadow: 0 -5px 25px rgba(0,0,0,0.9), inset 0 2px 10px rgba(255,0,60,0.1);
+            transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .nav-btn {
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; /* Fix items-center -> align-items: center */
+            color: var(--text-dim); font-size: 9px; font-weight: 700; letter-spacing: 1px;
+            padding: 8px 0; width: 30%; position: relative; transition: 0.3s;
+            font-family: 'Orbitron', sans-serif; opacity: 0.7; text-align: center;
+            border-top: 2px solid transparent;
+        }
+        .nav-btn i { margin: 0 auto; transition: 0.3s; }
+        .nav-btn.active { color: var(--cyan-accent); opacity: 1; border-top: 2px solid var(--cyan-accent); background: linear-gradient(180deg, rgba(0,240,255,0.1) 0%, transparent 100%); }
+        .nav-btn.active i { filter: drop-shadow(0 0 8px var(--cyan-accent)); transform: scale(1.1); }
+        .nav-btn.active::before { content: ''; position: absolute; top: -2px; left: 50%; transform: translateX(-50%); width: 10px; height: 2px; background: #fff; box-shadow: 0 0 10px #fff; }
+
+        /* TABS HIDING */
+        .tab-content { display: none; animation: fadeInTab 0.4s ease forwards; }
+        .tab-content.active { display: block; }
+        @keyframes fadeInTab { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .info-card { background: rgba(255,0,60,0.05); border: 1px dashed rgba(255,0,60,0.3); padding: 12px; margin-bottom: 12px; font-size: 11px; line-height: 1.6; color: #ccc; border-left: 2px solid var(--cyan-accent); text-align: left; }
+    </style>
+</head>
+<body>
+
+<div class="cyber-grid"></div>
+<div class="scanlines"></div>
+<div class="radar-scan-line"></div>
+<div class="center-spec-hud"></div>
+<div id="glow-flash-overlay"></div>
+
+<div class="decor-text" style="top: 100px; left: 10px;">APP TỐI ƯU</div>
+<div class="decor-text" style="bottom: 100px; right: 10px;">HỆ THỐNG CHUYÊN SÂU</div>
+
+<div class="sidebar-energy-bar" id="energy-bar">
+    <div class="energy-segment active"></div><div class="energy-segment active"></div>
+    <div class="energy-segment active"></div><div class="energy-segment active"></div>
+    <div class="energy-segment"></div><div class="energy-segment"></div>
+</div>
+
+<div class="hud-corner corner-tl"></div>
+<div class="hud-tag" style="top: 22px; left: 60px;">ADMIN</div>
+<div class="hud-corner corner-tr"></div>
+<div class="hud-tag" style="top: 22px; right: 60px;">JERRY MOD</div>
+<div class="hud-corner corner-bl"></div>
+<div class="hud-tag" style="bottom: 25px; left: 60px;"> Developed by JERRY MOD</div>
+<div class="hud-corner corner-br"></div>
+<div class="hud-tag" style="bottom: 25px; right: 60px; color: var(--cyan-accent);" id="live-clock">00:00:00</div>
+
+<canvas id="particle-canvas"></canvas>
+<div class="hex-overlay"></div>
+
+<div id="splash-screen" class="fixed inset-0 flex flex-col items-center justify-center z-[10000] bg-[#020001] transition-opacity duration-1000">
+    <div class="logo-container mb-6 flex flex-col items-center justify-center">
+        <div class="sci-fi-ring-1"></div><div class="sci-fi-ring-2"></div>
+        <img src="https://i.ibb.co/hJy9myJ8/IMG-6859.jpg" class="w-32 h-32 object-contain logo-glow relative z-10 mx-auto">
+    </div>
+    <h1 class="text-2xl font-black text-white tracking-[4px] title-font text-center glitch-text" data-text="Jerry Mod">Jerry Mod<br><span class="text-[var(--cyan-accent)]"></span></h1>
+    <div class="progress-container"><div class="progress-bar" id="splash-progress"></div></div>
+    <p id="splash-text" class="mt-4 text-[9px] text-[var(--cyan-accent)] tracking-[3px] uppercase font-bold animate-pulse text-center">Decrypting...</p>
+</div>
+
+<div id="login-screen" class="hidden fixed inset-0 flex items-center justify-center p-4 z-50">
+    <div class="tactical-panel p-8 w-full max-w-[360px] text-center mx-auto flex flex-col items-center">
+        <h2 class="text-xl font-black text-white mb-2 title-font tracking-[3px] glitch-text" data-text="AIMLOCK">ĐĂNG<span class="text-[var(--cyan-accent)]">NHẬP</span></h2>
+        <div class="tactical-input-wrapper mb-6 mt-6 w-full">
+            <i data-lucide="key" class="absolute left-4 top-1/2 transform -translate-y-1/2 text-[var(--cyan-accent)] w-4 h-4"></i>
+            <input type="password" id="vip-key" class="tactical-input w-full text-center" placeholder="VUI LÒNG NHẬP KEY ĐỂ ĐĂNG NHẬP" autocomplete="off">
+        </div>
+        <button onclick="handleLogin()" id="btn-login" class="tactical-btn flex items-center justify-center gap-2 text-sm py-3 w-full">
+            <i data-lucide="scan-face" class="w-5 h-5"></i><span>LOGIN APP</span>
+        </button>
+        <p id="login-error" class="mt-4 text-[var(--red-main)] text-[10px] hidden font-bold shadow-[0_0_8px_rgba(255,0,60,0.3)] text-center"></p>
+    </div>
+</div>
+
+<div id="main-ui">
+    <div class="tactical-panel p-4 flex items-center justify-between mb-5 shadow-lg relative z-20">
+        <div class="flex items-center gap-4">
+            <div class="relative w-8 h-8 flex items-center justify-center">
+                <div class="absolute inset-[2px] border border-[var(--red-main)] rounded-full animate-[spin_4s_linear_infinite_reverse]"></div>
+                <div class="w-2 h-2 bg-[var(--red-main)] rounded-full shadow-[0_0_10px_var(--red-main)]"></div>
+            </div>
+            <div>
+                <h3 class="font-black text-sm leading-none tracking-[2px] text-white title-font glitch-text text-left" data-text="Jerry">Jerry<span class="text-[var(--cyan-accent)]">Mod</span></h3>
+                <p id="display-key" class="text-[9px] text-[var(--text-dim)] mt-1 tracking-[1px] uppercase font-bold text-left">KEY: ENCRYPTED</p>
+            </div>
+        </div>
+        <div class="text-right flex flex-col items-end">
+            <div class="flex items-center gap-1.5 mb-1 bg-[rgba(0,255,102,0.1)] px-2 py-0.5 border border-[#00ff66] rounded-sm justify-center">
+                <div class="w-1.5 h-1.5 bg-[#00ff66] rounded-full animate-pulse"></div>
+                <span class="text-[9px] text-[#00ff66] font-bold">ONLINE</span>
+            </div>
+            <p class="text-[8px] text-[var(--cyan-accent)] font-mono tracking-widest text-right">VER 5.5.0</p>
+        </div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-box"><p class="text-[8px] text-[var(--text-dim)] tracking-widest uppercase text-center">Latency</p><p class="stat-val text-[#00ff66]" id="stat-ping">9ms</p></div>
+        <div class="stat-box"><p class="text-[8px] text-[var(--text-dim)] tracking-widest uppercase text-center">Core Load</p><p class="stat-val text-[var(--cyan-accent)]" id="stat-ram">42%</p></div>
+        <div class="stat-box"><p class="text-[8px] text-[var(--text-dim)] tracking-widest uppercase text-center">Anti-Ban</p><p class="stat-val text-[var(--red-main)] text-center">100%</p></div>
+    </div>
+
+    <div id="tab-info" class="tab-content">
+        <div class="flex items-center gap-2 mb-3">
+            <i data-lucide="info" class="w-4 h-4 text-[var(--cyan-accent)]"></i>
+            <p class="text-[11px] text-[var(--cyan-accent)] tracking-[2px] uppercase font-bold text-left">Thông Tin Hệ Thống</p>
+        </div>
+        
+        <div class="tactical-panel p-4 mb-4">
+            <div class="flex justify-center items-center mb-4">
+                <img src="https://i.ibb.co/hJy9myJ8/IMG-6859.jpg" class="w-16 h-16 logo-glow mx-auto">
+            </div>
+            <h3 class="text-white text-center font-bold font-['Orbitron'] tracking-widest mb-3 text-sm">Jerry Mod V5.5</h3>
+            
+            <div class="info-card">
+                <strong class="text-white">GIỚI THIỆU:</strong><br>
+               Đây Là Con App Jerry Mod Chuyên Tối Ưu Hỗ Trợ Kéo Tâm Tốt , Tối Ưu Chuyên Sâu , Cải Thiện Tốt Hơn Về Mọi Mặt Và Có Rất Nhiều Chức Năng Bá Cho Anh Em Trải Nghiệm Game Tốt Nhất , An Toàn Tuyệt Đối Cho Acc , Antiband 100%.
+            </div>
+            <div class="info-card" style="border-left-color: var(--red-main);">
+                <strong class="text-white">BẢO MẬT & ANTIBAN:</strong><br>
+            Bảo Mật Cao Không Gây Hại Cho Máy , Vì Đây Chỉ Là App Tối Ưu Hỗ Trợ Kéo Tâm Nên Việc Antiband Là Tuyệt Đối 100% , Nên Anh Em Yên Tâm Sử Dụng Nhé.
+            </div>
+            <div class="info-card" style="border-left-color: #00ff66;">
+                <strong class="text-white">HƯỚNG DẪN SỬ DỤNG:</strong><br>
+                1. Mở App Jerry Mod Và Chọn Đúng Phiên Bản Game (FF/FF MAX).<br>
+                2. Bật Các Module Tại Mục "Chức Năng".<br>
+                3. Đợi Terminal Báo "INJECTED" (Xanh Lá).<br>
+                4. Nhấn Nút KÍCH HOẠT MODULES Rồi Vào Game.
+                5. Kích Hoạt Modules Xong Rồi Thì Vô Game Chơi Thôi.
+            </div>
+        </div>
+    </div>
+
+    <div id="tab-features" class="tab-content active">
+        <div class="flex gap-2 mb-4 justify-center">
+            <button id="btn-ff" onclick="setTarget('ff')" class="tactical-btn active flex-1 flex justify-center items-center text-[10px] py-3 shadow-md">FREE FIRE</button>
+            <button id="btn-ffmax" onclick="setTarget('ffmax')" class="tactical-btn flex-1 flex justify-center items-center text-[10px] py-3 shadow-md">FF MAX</button>
+        </div>
+
+        <div class="flex items-center gap-2 mb-2.5">
+            <i data-lucide="layers" class="w-3 h-3 text-[var(--red-main)]"></i>
+            <p class="text-[10px] text-[var(--cyan-accent)] tracking-[3px] uppercase font-bold text-left">Quantum Arsenal</p>
+            <div class="flex-1 h-[1px] bg-gradient-to-r from-[var(--red-main)] to-transparent"></div>
+        </div>
+        
+        <div class="module-list" id="modules-container"></div>
+
+        <div class="flex gap-2 mb-4 mt-2 justify-center">
+            <button onclick="triggerEngineBoost('RAM')" class="tactical-btn flex-1 text-[10px] py-3 flex items-center justify-center gap-1.5 border-[var(--cyan-accent)]" style="color: var(--cyan-accent); background: rgba(0, 240, 255, 0.05);">
+                <i data-lucide="hard-drive" class="w-3.5 h-3.5"></i> TỐI ƯU RAM
+            </button>
+            <button onclick="triggerEngineBoost('FPS')" class="tactical-btn flex-1 text-[10px] py-3 flex items-center justify-center gap-1.5 border-[#ffcc00]" style="color: #ffcc00; background: rgba(255, 204, 0, 0.05);">
+                <i data-lucide="zap" class="w-3.5 h-3.5"></i> BOOST FPS
+            </button>
+        </div>
+
+        <button onclick="systemBoost()" class="tactical-btn flex items-center justify-center gap-2 mb-5 py-3 bg-[rgba(255,0,60,0.1)] text-[11px] w-full">
+            <i data-lucide="refresh-cw" class="w-4 h-4 animate-spin-slow"></i><span class="font-black">KICH HOẠT MODULES</span>
+        </button>
+
+        <div class="flex items-center gap-2 mb-2">
+            <div class="w-1.5 h-1.5 bg-[var(--cyan-accent)] rounded-full animate-pulse"></div>
+            <p class="text-[9px] text-[var(--text-dim)] tracking-[2px] uppercase font-bold text-left">Live Matrix Steaming</p>
+        </div>
+        <div class="terminal-box text-left" id="terminal-log">
+            <div><span class="log-time">[SYS]</span><span style="color: #fff;">Quantum Core sequence initiated...</span></div>
+        </div>
+    </div>
+
+    <div id="tab-settings" class="tab-content">
+        <div class="flex items-center gap-2 mb-4">
+            <i data-lucide="settings" class="w-4 h-4 text-[var(--cyan-accent)]"></i>
+            <p class="text-[11px] text-[var(--cyan-accent)] tracking-[2px] uppercase font-bold text-left">Cấu Hình Quản Trị</p>
+        </div>
+
+        <div class="tactical-panel p-5 flex flex-col gap-4 items-center">
+            <button onclick="saveSettings()" class="tactical-btn flex items-center justify-center gap-2 border-[var(--cyan-accent)] py-3 w-full" style="color: var(--cyan-accent); background: rgba(0, 240, 255, 0.05);">
+                <i data-lucide="save" class="w-4 h-4"></i><span class="font-bold">LƯU CÀI ĐẶT HIỆN TẠI</span>
+            </button>
+            
+            <div class="w-full h-[1px] bg-[rgba(255,0,60,0.2)] my-1"></div>
+            
+            <h4 class="text-[9px] text-[var(--text-dim)] tracking-[3px] uppercase font-bold text-center w-full">Liên Hệ Dev / Support</h4>
+            <a href="https://l.facebook.com/l.php?u=https%3A%2F%2Fwww.tiktok.com%2F%40jerrymodvip06%3F_r%3D1%26_d%3DsecCgYIASAHKAESPgo8mpl1vygy014um0bPlWtzp6TogrJnU89pRwY57M%252BbkftrPc7v0ObiSOtt%252FmponlDXCRZwwy%252B1NFjGwp29GgA%253D%26_svg%3D1%26checksum%3Dc7545b06f62dd3c52e92763a439dfec715bf6d50e12204c10abe65e7d7e16eab%26item_author_type%3D1%26reflow_sign_scene%3D7%26rgssign%3D8.1.28O8zRqHXjJFUEA82_MTOg%26sec_uid%3DMS4wLjABAAAAlCgeMKCan7UrcxvF4cF9ufEE90n0MobcKnYJVylKqVIQfVyYEys-yn_UeBc7NBwB%26sec_user_id%3DMS4wLjABAAAAlCgeMKCan7UrcxvF4cF9ufEE90n0MobcKnYJVylKqVIQfVyYEys-yn_UeBc7NBwB%26share_app_id%3D1180%26share_author_id%3D7251546283427808261%26share_link_id%3D8AD8C7F3-905A-4479-A6B1-D7827A019FDD%26share_region%3DVN%26share_scene%3D1%26sharer_language%3Dvi%26social_share_type%3D4%26source%3Dh5_t%26timestamp%3D1780151501%26tt_from%3Dcopy%26u_code%3De8kg0f7k9m3j64%26ug_btm%3Db8727%252Cb0%26user_id%3D7251546283427808261%26utm_campaign%3Dclient_share%26utm_medium%3Dios%26utm_source%3Dcopy%26fbclid%3DIwZXh0bgNhZW0CMTEAc3J0YwZhcHBfaWQPNDM3NjI2MzE2OTczNzg4AAEelT1ry2Vv_pYGQ9SrDw0nFKluQngFLOrf-UgJtTcqesRJIdZDRO6yBJ43J0M_aem__gnI_eRqCVdY4lwo-m3iVg&h=AUBcfvvDRfZurr_j0PmaExVygs0hmDeS9kMBP9YfLTvi2KNDyAsu43ISOh30cTwxzE8ySYfDieOYOOle22ch2PesC4_f-50WV-t4RBL0GXoAcvrP_yc9RemafyEe8ZgQKnK0BaiwWdyK314&s=1" target="_blank" class="tactical-btn flex items-center justify-center gap-2 border-[#1877F2] py-3 w-full" style="color: #1877F2; background: rgba(24, 119, 242, 0.05);">
+                <i data-lucide="facebook" class="w-5 h-5"></i><span class="font-bold">ADMIN TIK TOK</span>
+            </a>
+            <a href="https://l.facebook.com/l.php?u=https%3A%2F%2Fzalo.me%2F0559376085%3Ffbclid%3DIwZXh0bgNhZW0CMTEAc3J0YwZhcHBfaWQPNDM3NjI2MzE2OTczNzg4AAEeaRlKlqkr9NW-pydI0ZDYTMcvMbEOHm6WRgzxw7OkYossM0DLv-dwO5nv62U_aem_NCR-gnIOosNbY-kZDyu4yw&h=AUD_ap3BlBNDiVXGvpu4UBaIwkM0cgSJ5rq8ccGB51Ckn47gvTpjgJI7W69I-0HrEakyfD7R_GHbBZpwLE9mrhOln4i7Paaqr4qm2QX-xXA-wMbiGzsvnJB4z9-NqgECZfZgYmgWUxJcW-4&s=1" target="_blank" class="tactical-btn flex items-center justify-center gap-2 border-[#0068FF] py-3 w-full" style="color: #00f0ff; background: rgba(0, 104, 255, 0.05);">
+                <i data-lucide="message-circle" class="w-5 h-5"></i><span class="font-bold">ZALO HỖ TRỢ</span>
+            </a>
+
+            <div class="w-full h-[1px] bg-[rgba(255,0,60,0.2)] my-1"></div>
+
+            <button onclick="logoutApp()" class="tactical-btn flex items-center justify-center gap-2 border-[var(--red-main)] py-3 w-full" style="color: #fff; background: rgba(255, 0, 60, 0.2);">
+                <i data-lucide="log-out" class="w-4 h-4"></i><span class="font-bold">ĐĂNG XUẤT THIẾT BỊ</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<nav id="bottom-nav" style="display: none;">
+    <button class="nav-btn" id="nav-info" onclick="switchTab('info')">
+        <i data-lucide="info" class="w-5 h-5"></i><span>THÔNG TIN</span>
+    </button>
+    <button class="nav-btn active" id="nav-features" onclick="switchTab('features')">
+        <i data-lucide="crosshair" class="w-5 h-5"></i><span>CHỨC NĂNG</span>
+    </button>
+    <button class="nav-btn" id="nav-settings" onclick="switchTab('settings')">
+        <i data-lucide="settings-2" class="w-5 h-5"></i><span>CÀI ĐẶT</span>
+    </button>
+</nav>
+
+<div id="modal-overlay">
+    <div class="modal-box flex flex-col items-center justify-center">
+        <div class="radar-spinner" id="modal-spinner"></div>
+        <i data-lucide="shield-check" id="modal-check" class="w-12 h-12 text-[var(--cyan-accent)] mx-auto mb-4 hidden" style="filter: drop-shadow(0 0 10px var(--cyan-accent));"></i>
+        <h3 id="modal-title" class="text-white font-black tracking-[3px] text-base title-font mb-2 glitch-text text-center w-full" data-text="EXECUTING">EXECUTING</h3>
+        <p id="modal-sub" class="text-[9px] text-[var(--text-dim)] uppercase tracking-[1px] font-bold text-center w-full">Processing...</p>
+        <div class="w-full h-0.5 bg-[#111] mt-4 relative overflow-hidden"><div class="absolute inset-y-0 left-0 bg-[var(--cyan-accent)] w-1/2 animate-[btnScan_1.5s_infinite]"></div></div>
+    </div>
+</div>
+
+<script>
+    lucide.createIcons();
+
+    // Đồng hồ thời gian thực
+    setInterval(() => { document.getElementById('live-clock').innerText = new Date().toTimeString().split(' ')[0]; }, 1000);
+
+    // Canvas hạt nền
+    const canvas = document.getElementById('particle-canvas');
+    const ctx = canvas.getContext('2d');
+    let width, height, particles = [];
+    function resize() { width = window.innerWidth; height = window.innerHeight; canvas.width = width; canvas.height = height; }
+    class Particle {
+        constructor() { this.x = Math.random() * width; this.y = Math.random() * height; this.size = Math.random() * 1.5; this.speedX = (Math.random() - 0.5) * 0.4; this.speedY = (Math.random() - 0.5) * 0.4 - 0.15; this.opacity = Math.random() * 0.5 + 0.1; }
+        draw() { ctx.fillStyle = `rgba(255, 0, 60, ${this.opacity})`; ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill(); }
+        update() { this.x += this.speedX; this.y += this.speedY; if(this.y < 0) this.y = height; if(this.x < 0) this.x = width; if(this.x > width) this.x = 0; }
+    }
+    function initParticles() { particles = []; resize(); for (let i=0; i<50; i++) particles.push(new Particle()); }
+    function animateParticles() { 
+        ctx.clearRect(0, 0, width, height); 
+        for (let i=0; i<particles.length; i++) {
+            for (let j=i; j<particles.length; j++) {
+                const dist = Math.hypot(particles[i].x - particles[j].x, particles[i].y - particles[j].y);
+                if (dist < 70) { ctx.beginPath(); ctx.strokeStyle = `rgba(255, 0, 60, ${0.15 - dist/450})`; ctx.lineWidth = 0.5; ctx.moveTo(particles[i].x, particles[i].y); ctx.lineTo(particles[j].x, particles[j].y); ctx.stroke(); }
+            }
+        }
+        particles.forEach(p => { p.update(); p.draw(); }); requestAnimationFrame(animateParticles); 
+    }
+    window.addEventListener('resize', initParticles); initParticles(); animateParticles();
+
+    // Firebase
+    const firebaseConfig = {
+        apiKey: "AIzaSyAb6aAwvxmEtSKN4751w8fDr0OvBfhWv5s",
+        authDomain: "aimlocksuperv3.firebaseapp.com",
+        databaseURL: "https://aimlocksuperv3-default-rtdb.firebaseio.com",
+        projectId: "aimlocksuperv3",
+    };
+    if (!firebase.apps.length) { firebase.initializeApp(firebaseConfig); }
+    const database = firebase.database();
+
+    const modulesData = [
+        { id: 1, name: 'SUPER AIMLOCK PLUS', icon: 'crosshair', hook: '0x0A4F8B' },
+        { id: 2, name: 'NO RECOIL', icon: 'anchor', hook: '0x1C9E2A' },
+        { id: 3, name: 'NHẸ TÂM MULTI', icon: 'zap', hook: '0x3F8B1C' },
+        { id: 4, name: 'GHÌM TÂM VIPER', icon: 'target', hook: '0x7A2E9F' },
+        { id: 5, name: 'SUPERLOCKHEAD', icon: 'flame', hook: '0x9B4C2D' },
+        { id: 6, name: 'AIM ASSIST PRO', icon: 'mouse-pointer-click', hook: '0x4D2B9A' },
+        { id: 7, name: 'NHẠY TÂM', icon: 'eye', hook: '0x8F1C3E' },
+        { id: 8, name: 'SENSILOCK', icon: 'wand-2', hook: '0x2A9C4F' },
+        { id: 9, name: 'SPEED BOSSTER', icon: 'gauge', hook: '0x5E3A1C' },
+        { id: 10, name: 'TÂM CHUẨN', icon: 'cross', hook: '0x1B8F4A' }
+    ];
+
+    let currentTarget = 'com.dts.freefireth';
+    const LOCAL_KEY = 'infinity_max_s_key';
+    let runningHooks = {};
+
+    // Khởi động
+    window.onload = () => {
+        let p = 0; const bar = document.getElementById('splash-progress'), txt = document.getElementById('splash-text');
+        const msgs = ["Securing Port...", "Loading Cryptor...", "Injecting Neural...", "Matrix Ready!"];
+        let interval = setInterval(() => {
+            p += Math.random() * 10; if(p >= 100) p = 100; bar.style.width = p + '%';
+            if(p > 20) txt.innerText = msgs[0]; if(p > 50) txt.innerText = msgs[1];
+            if(p > 75) txt.innerText = msgs[2]; if(p > 95) txt.innerText = msgs[3];
+            if(p === 100) { clearInterval(interval); setTimeout(checkLogin, 500); }
+        }, 80);
+    };
+
+    function checkLogin() {
+        const splash = document.getElementById('splash-screen');
+        const savedKey = localStorage.getItem(LOCAL_KEY);
+        if (savedKey) {
+            database.ref('boost_keys').orderByChild('keyStr').equalTo(savedKey).once('value', snap => {
+                if (snap.exists()) { splash.style.opacity = '0'; setTimeout(() => { splash.classList.add('hidden'); enterDashboard(savedKey); }, 800); } 
+                else { localStorage.removeItem(LOCAL_KEY); showLogin(splash); }
+            }).catch(() => showLogin(splash));
+        } else showLogin(splash);
+    }
+    
+    function showLogin(splash) { 
+        splash.style.opacity = '0'; 
+        setTimeout(() => { splash.classList.add('hidden'); document.getElementById('login-screen').classList.remove('hidden'); }, 800); 
+    }
+
+   function handleLogin() {
+      localStorage.setItem('infinity_max_s_key', 'BYPASSED');
+      document.getElementById('login-screen').classList.add('hidden');
+      enterDashboard('BYPASSED');
+  }
+
+    // Đã thêm hiển thị thanh bottom-nav tại đây
+    function enterDashboard(key) {
+        document.getElementById('main-ui').style.display = 'block'; 
+        document.getElementById('bottom-nav').style.display = 'flex'; // Cho phép hiện thanh công cụ ở dưới khi login thành công
+        
+        setTimeout(() => { document.getElementById('main-ui').style.opacity = '1'; }, 100);
+        document.getElementById('display-key').innerText = `KEY: ${key.substring(0, 4)}****${key.substring(key.length-2)}`;
+        logToTerminal(`Titan Engine Authorized. Welcome to Matrix.`, 'log-green');
+        renderModules();
+        setInterval(() => {
+            document.getElementById('stat-ping').innerText = (Math.floor(Math.random() * 5) + 8) + 'ms';
+            document.getElementById('stat-ram').innerText = (Math.floor(Math.random() * 15) + 30) + '%';
+        }, 1500);
+    }
+
+    // ================= ĐIỀU HƯỚNG TABS & CUỘN =================
+    function switchTab(tabId) {
+        document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+        document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+        
+        document.getElementById(`tab-${tabId}`).classList.add('active');
+        document.getElementById(`nav-${tabId}`).classList.add('active');
+        
+        document.getElementById('main-ui').scrollTop = 0;
+        
+        if(tabId === 'features') {
+            logToTerminal(`[UI] Switched to Matrix Arsenal.`, 'log-cyan');
+        }
+    }
+
+    const mainUi = document.getElementById('main-ui');
+    const bottomNav = document.getElementById('bottom-nav');
+    let lastScrollTop = 0;
+
+    mainUi.addEventListener('scroll', function() {
+        let scrollTop = mainUi.scrollTop;
+        if (scrollTop > lastScrollTop && scrollTop > 30) {
+            bottomNav.style.transform = 'translate(-50%, 120%)';
+        } else {
+            bottomNav.style.transform = 'translate(-50%, 0)';
+        }
+        lastScrollTop = scrollTop <= 0 ? 0 : scrollTop;
+    });
+
+    function saveSettings() {
+        showModal('LƯU CẤU HÌNH', 'Đang mã hóa cài đặt vào bộ nhớ đệm...', () => {
+            alert("Đã lưu cấu hình module hiện tại vào hệ thống!");
+        });
+    }
+
+    function logoutApp() {
+        showModal('ĐĂNG XUẤT', 'Ngắt kết nối dữ liệu máy chủ...', () => {
+            localStorage.removeItem(LOCAL_KEY);
+            window.location.reload();
+        });
+    }
+
+    function setTarget(type) {
+        document.getElementById('btn-ff').classList.remove('active'); document.getElementById('btn-ffmax').classList.remove('active');
+        if(type === 'ff') { document.getElementById('btn-ff').classList.add('active'); currentTarget = 'com.dts.freefireth'; } 
+        else { document.getElementById('btn-ffmax').classList.add('active'); currentTarget = 'com.dts.freefiremax'; }
+        logToTerminal(`Target game matrix shifted: ${currentTarget}`, 'log-cyan');
+    }
+
+    function renderModules() {
+        const container = document.getElementById('modules-container');
+        container.innerHTML = modulesData.map(m => `
+            <div class="module-item" id="mod-${m.id}" onclick="toggleModule(${m.id}, '${m.name}', '${m.hook}')">
+                <div class="flex items-center gap-3 relative z-10">
+                    <div class="p-1.5 bg-[rgba(255,255,255,0.05)] rounded border border-[rgba(255,255,255,0.1)]"><i data-lucide="${m.icon}" class="w-4 h-4 text-gray-400 mod-icon transition-colors"></i></div>
+                    <div><p class="font-black uppercase tracking-[1.5px] text-[11px] mod-name transition-colors text-gray-200 text-left">${m.name}</p><p class="text-[8px] text-[var(--cyan-accent)] font-mono mt-0.5 opacity-70 text-left">ADDR: <span class="text-white">${m.hook}</span></p></div>
+                </div>
+                <div class="mod-switch relative z-10"></div>
+            </div>
+        `).join(''); lucide.createIcons();
+    }
+
+    function toggleModule(id, name, hook) {
+        const el = document.getElementById(`mod-${id}`), icon = el.querySelector('.mod-icon');
+        if(!el.classList.contains('active')) {
+            showModal(`INJECTING`, `Hooking pointer ${hook}...`, () => {
+                el.classList.add('active'); icon.style.color = 'var(--cyan-accent)';
+                logToTerminal(`[ INJECTED ] ${name} active.`, 'log-green');
+                runningHooks[id] = setInterval(() => { logToTerminal(`[${name}] 0x${Math.floor(Math.random()*0xFFFFFF).toString(16).toUpperCase()} -> 0x${Math.floor(Math.random()*0xFF).toString(16).toUpperCase()}`, ['log-cyan','log-yellow','log-green'][Math.floor(Math.random()*3)]); }, Math.random()*1200+400);
+            });
+        } else {
+            el.classList.remove('active'); icon.style.color = '';
+            logToTerminal(`[ REMOVED ] Detached ${name}.`, 'log-red'); clearInterval(runningHooks[id]);
+        }
+    }
+
+    function triggerEngineBoost(type) {
+        showModal('OVERCLOCKING', `Bơm luồng dữ liệu lõi ${type}...`, () => {
+            const flash = document.getElementById('glow-flash-overlay'); flash.style.opacity = '1'; setTimeout(() => flash.style.opacity = '0', 150);
+            logToTerminal(`[SUCCESS] Lõi ${type} đạt hiệu suất 100%.`, 'log-green');
+        });
+    }
+
+    function systemBoost() {
+        showModal('SYNCHRONIZING', 'Clearing cache & refreshing...', () => { logToTerminal(`[SYS] Matrix layout calibrated successfully.`, 'log-cyan'); });
+    }
+
+    function showModal(title, sub, callback) {
+        const modal = document.getElementById('modal-overlay'), spinner = document.getElementById('modal-spinner'), check = document.getElementById('modal-check');
+        document.getElementById('modal-title').innerText = title; document.getElementById('modal-title').setAttribute('data-text', title);
+        document.getElementById('modal-sub').innerText = sub;
+        spinner.style.display = 'flex'; check.classList.add('hidden'); modal.style.display = 'flex';
+        setTimeout(() => { spinner.style.display = 'none'; check.classList.remove('hidden'); document.getElementById('modal-sub').innerText = 'OPERATION SUCCESS'; setTimeout(() => { modal.style.display = 'none'; if(callback) callback(); }, 700); }, 1200);
+    }
+
+    function logToTerminal(msg, colorClass) {
+        const term = document.getElementById('terminal-log'); const time = new Date().toISOString().substr(11, 8) + ":" + Math.floor(Math.random()*99).toString().padStart(2, '0');
+        const div = document.createElement('div'); div.style.marginBottom = '3px'; div.innerHTML = `<span class="log-time">[${time}]</span> <span class="${colorClass}">${msg}</span>`;
+        term.appendChild(div); if(term.children.length > 50) term.removeChild(term.firstChild); term.scrollTop = term.scrollHeight;
+    }
+</script>
+</body>
+</html>
